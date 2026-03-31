@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ashr vibe</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-web-links@0.11.0/lib/addon-web-links.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #05050a; overflow: hidden; }
+  
+      .tv {
+        position:fixed;inset:0;z-index:9999;
+        background:#05050a;color:#e4e4e7;
+        font-family:'Inter',-apple-system,sans-serif;
+        overflow:hidden;display:flex;flex-direction:column;
+      }
+      .tv *{box-sizing:border-box}
+
+      /* Scanline overlay */
+      .tv::after {
+        content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+        background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
+      }
+
+      /* Ambient glow behind logo */
+      .tv-glow {
+        position:absolute;top:-120px;left:50%;transform:translateX(-50%);
+        width:600px;height:300px;
+        background:radial-gradient(ellipse,rgba(134,122,254,0.12) 0%,transparent 70%);
+        pointer-events:none;animation:tv-glow-pulse 6s ease-in-out infinite;
+      }
+      @keyframes tv-glow-pulse{0%,100%{opacity:0.6;transform:translateX(-50%) scale(1)}50%{opacity:1;transform:translateX(-50%) scale(1.1)}}
+
+      /* Grid dots background */
+      .tv-grid {
+        position:absolute;inset:0;pointer-events:none;
+        background-image:radial-gradient(rgba(134,122,254,0.06) 1px,transparent 1px);
+        background-size:32px 32px;
+      }
+
+      .tv-topline {
+        height:2px;
+        background:linear-gradient(90deg,transparent,#867AFE,#ec4899,#06b6d4,#867AFE,transparent);
+        background-size:400% 100%;animation:tv-line 12s linear infinite;
+      }
+      @keyframes tv-line{0%{background-position:0% 50%}100%{background-position:400% 50%}}
+
+      .tv-head {
+        display:flex;align-items:center;justify-content:space-between;
+        padding:20px 48px 0;position:relative;z-index:2;
+      }
+      .tv-logo-wrap {display:flex;align-items:center;gap:10px}
+      .tv-logo-icon {height:32px;width:auto;color:#867AFE;filter:drop-shadow(0 0 12px rgba(134,122,254,0.5))}
+      .tv-logo-text {font-size:32px;font-weight:800;letter-spacing:-1px;
+        background:linear-gradient(135deg,#867AFE,#a99bfe);
+        -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+        filter:drop-shadow(0 0 20px rgba(134,122,254,0.3));
+      }
+      .tv-logo-text-wrap {display:flex;flex-direction:column;justify-content:center}
+      .tv-subtitle {font-size:11px;color:#52525b;letter-spacing:2px;text-transform:uppercase;margin-top:-2px}
+      .tv-clock {font-size:14px;color:#3f3f46;font-variant-numeric:tabular-nums;font-weight:500;letter-spacing:1px}
+      .tv-exit-btn {background:none;border:1px solid #1e1e21;color:#3f3f46;border-radius:6px;padding:5px 12px;font-size:11px;cursor:pointer;margin-left:16px}
+      .tv-exit-btn:hover{border-color:#3f3f46;color:#71717a}
+
+      .tv-content {flex:1;padding:20px 48px 16px;display:flex;flex-direction:column;gap:16px;position:relative;z-index:2;overflow:hidden}
+
+      /* Stat cards */
+      .tv-cards {display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+      .tv-card {
+        background:rgba(24,24,27,0.6);backdrop-filter:blur(12px);
+        border:1px solid #1e1e21;border-radius:14px;
+        padding:18px 16px;text-align:center;position:relative;overflow:hidden;
+        transition:border-color 0.3s;
+      }
+      .tv-card:hover{border-color:#27272a}
+      .tv-card-glow {
+        position:absolute;top:-20px;left:50%;transform:translateX(-50%);
+        width:80%;height:40px;border-radius:50%;
+        background:var(--glow);filter:blur(20px);opacity:0.15;
+      }
+      .tv-card-val {
+        font-size:34px;font-weight:800;letter-spacing:-1.5px;position:relative;
+        background:linear-gradient(180deg,var(--hi),var(--lo));
+        -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+      }
+      .tv-card-lbl {font-size:10px;color:#52525b;text-transform:uppercase;letter-spacing:1px;margin-top:3px}
+      .tv-card-sub {font-size:10px;color:#3f3f46;margin-top:1px}
+
+      /* Chart panels */
+      .tv-panels {display:grid;grid-template-columns:5fr 2fr 2fr;gap:12px;flex:1;min-height:0}
+      .tv-panel {
+        background:rgba(24,24,27,0.5);backdrop-filter:blur(8px);
+        border:1px solid #1e1e21;border-radius:14px;
+        padding:14px 18px;display:flex;flex-direction:column;overflow:hidden;
+      }
+      .tv-panel-title {
+        font-size:10px;color:#52525b;text-transform:uppercase;letter-spacing:1.5px;
+        margin-bottom:10px;display:flex;align-items:center;gap:6px;
+      }
+      .tv-panel-dot {width:4px;height:4px;border-radius:50%;animation:tv-blink 3s ease-in-out infinite}
+      @keyframes tv-blink{0%,100%{opacity:0.3}50%{opacity:1}}
+      .tv-bars {flex:1;display:flex;align-items:flex-end;gap:2px}
+      .tv-bar {
+        flex:1;border-radius:2px 2px 0 0;transition:height 1.5s cubic-bezier(0.22,1,0.36,1);
+        position:relative;min-width:0;
+      }
+      .tv-bar::after {
+        content:'';position:absolute;top:0;left:0;right:0;height:1px;
+        background:rgba(255,255,255,0.2);border-radius:2px;
+      }
+      .tv-bar-date {font-size:7px;color:#27272a;text-align:center;margin-top:3px}
+
+      /* Tenant feed */
+      .tv-tenant {
+        display:flex;align-items:center;gap:10px;padding:7px 10px;
+        background:rgba(17,17,19,0.5);border-radius:8px;margin-bottom:4px;
+        border-left:2px solid var(--color);
+      }
+      .tv-tenant-name {flex:1;font-size:12px;color:#a1a1aa;font-weight:500}
+      .tv-tenant-pct {font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+      .tv-tenant-runs {font-size:10px;color:#3f3f46}
+
+      /* Verdict bars */
+      .tv-vbar-row {display:flex;align-items:center;gap:8px;margin-bottom:8px}
+      .tv-vbar-lbl {width:48px;font-size:10px;color:#52525b;text-align:right}
+      .tv-vbar-track {flex:1;height:18px;background:#111113;border-radius:4px;overflow:hidden;position:relative}
+      .tv-vbar-fill {height:100%;border-radius:4px;transition:width 1.5s cubic-bezier(0.22,1,0.36,1);position:relative}
+      .tv-vbar-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.1),transparent);border-radius:4px}
+      .tv-vbar-val {width:50px;font-size:10px;color:#3f3f46;text-align:right;font-variant-numeric:tabular-nums}
+
+      /* Bottom ticker */
+      .tv-ticker {
+        padding:10px 48px;
+        background:rgba(24,24,27,0.3);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+        border-top:1px solid rgba(255,255,255,0.04);
+        display:flex;align-items:center;gap:28px;font-size:10px;color:#3f3f46;
+        position:relative;z-index:2;
+      }
+      .tv-tick {display:flex;align-items:center;gap:5px}
+      .tv-tick-dot {width:4px;height:4px;border-radius:50%}
+      .tv-tick-v {color:#52525b;font-weight:600;font-variant-numeric:tabular-nums}
+      .tv-tick-live {color:#16a34a;font-weight:700;animation:tv-blink 2s ease-in-out infinite}
+
+      /* Skip animations */
+      @keyframes spot-card-out-next {
+        0%   { transform:translateY(0) scale(1); opacity:1 }
+        100% { transform:translateY(-40px) scale(0.97); opacity:0 }
+      }
+      @keyframes spot-card-out-prev {
+        0%   { transform:translateY(0) scale(1); opacity:1 }
+        100% { transform:translateY(40px) scale(0.97); opacity:0 }
+      }
+      @keyframes spot-card-in {
+        0%   { transform:translateY(20px) scale(0.98); opacity:0 }
+        100% { transform:translateY(0) scale(1); opacity:1 }
+      }
+      .spot-skip-out-next { animation:spot-card-out-next 0.35s cubic-bezier(0.4,0,0.2,1) forwards }
+      .spot-skip-out-prev { animation:spot-card-out-prev 0.35s cubic-bezier(0.4,0,0.2,1) forwards }
+      .spot-skip-in       { animation:spot-card-in 0.35s cubic-bezier(0.22,1,0.36,1) forwards }
+
+</style>
+</head>
+<body>
+<script>
+// ── API helper ──
+const api = (method, url, body) => fetch(url, {
+  method,
+  headers: body ? {'Content-Type':'application/json'} : {},
+  body: body ? JSON.stringify(body) : undefined
+}).then(r => r.json());
+
+// ── Data fetching (metrics from admin server, with fallback) ──
+let tvData = null;
+const _tvEmpty = {
+  dash: {request_statuses:{completed:0,failed:0},totals:{users:0,datasets:0}},
+  grader: {total_runs:0,totals:{tool_call_judgments:0,text_judgments:0,coherence_scores:0,vm_log_judgments:0,not_called_recoveries:0,diagnoses:0},pass_rate:0,avg_coherence_score:'--',vm_adoption:{runs_pct:0,runs_with_vm:0},timeline:[],verdict_distribution:{}},
+  health: {checks:[],summary:{up:0,down:0,total:0}},
+  _error: null
+};
+
+async function fetchTVData() {
+  try {
+    const [dash, grader] = await Promise.all([
+      api('GET', '/api/dashboard'),
+      api('GET', '/api/grader-stats'),
+    ]);
+    if(dash.error || grader.error) return {..._tvEmpty, _error: dash.error || grader.error};
+    return { dash, grader, _error: null };
+  } catch(e) {
+    return {..._tvEmpty, _error: 'admin not running'};
+  }
+}
+
+// ── Global state ──
+let tvMode = 'music';
+
+const ASHR_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 472.9 438.6"><g transform="translate(-276.8,721.8) scale(0.1,-0.1)"><path fill="currentColor" d="M5000 7213 c-54 -9 -158 -47 -216 -79 -128 -70 -166 -120 -456 -606 -146 -243 -341 -571 -433 -728 -238 -403 -434 -734 -565 -955 -535 -898 -539 -907 -559 -1131 -8 -94 2 -221 18 -237 10 -10 81 36 231 152 377 291 979 859 1565 1477 545 575 549 579 616 594 64 14 107 5 171 -38 98 -64 143 -195 104 -305 -80 -224 -685 -899 -1207 -1347 -408 -350 -1024 -775 -1246 -858 -40 -15 -73 -30 -73 -33 0 -19 145 -139 205 -171 98 -51 173 -68 300 -68 170 0 252 28 620 215 586 297 1019 566 1809 1125 77 54 156 103 177 109 164 49 344 -107 326 -284 -10 -98 -54 -153 -227 -285 -353 -268 -1044 -627 -1645 -854 -82 -31 -159 -61 -170 -66 -12 -5 500 -8 1265 -7 l1285 2 80 27 c356 122 559 448 517 832 -13 115 -48 239 -97 336 -18 36 -100 176 -181 310 -170 281 -580 965 -1169 1949 -433 723 -453 752 -568 825 -67 42 -166 81 -241 95 -58 11 -184 13 -236 4z"/></g></svg>`;
+// Spotify state for client-side interpolation
+let _spotState = {prog:0, dur:1, playing:false, fetchedAt:0, track:null};
+let _spotQueue = []; // cached upcoming tracks from queue API
+
+
+// ── Aura ──
+let _auraColors = [[26,26,46],[22,22,43],[10,10,21],[26,26,46]];
+let _auraTrack = null;
+let _auraPhase = 0;
+let _auraRafId = null;
+
+const _auraSmooth = {bass:0,mid:0,high:0,energy:0,speedMul:1,alphaMul:1,sizeMul:1,color:[0,0,0]};
+const _auraLerp = 0.06;
+const _auraColorLerp = 0.04;
+
+function _smoothVal(cur,target,f){return cur+(target-cur)*f;}
+function _smoothColor(cur,target,f){return [cur[0]+(target[0]-cur[0])*f,cur[1]+(target[1]-cur[1])*f,cur[2]+(target[2]-cur[2])*f];}
+
+function _biasToAlbumArt(pitchColor,albumColors,bias){
+  let bestDist=Infinity,bestC=albumColors[0];
+  for(const ac of albumColors){
+    const d=Math.abs(pitchColor[0]-ac[0])+Math.abs(pitchColor[1]-ac[1])+Math.abs(pitchColor[2]-ac[2]);
+    if(d<bestDist){bestDist=d;bestC=ac;}
+  }
+  return [Math.round(pitchColor[0]*(1-bias)+bestC[0]*bias),Math.round(pitchColor[1]*(1-bias)+bestC[1]*bias),Math.round(pitchColor[2]*(1-bias)+bestC[2]*bias)];
+}
+
+// ── Audio capture + bluetooth_light_system algorithm ──
+let _audioCtx = null;
+let _audioAnalyser = null;
+let _audioData = null;
+let _audioStream = null;
+let _audioActive = false;
+
+// State machine (mirrors bluetooth_light_system LiveSequence)
+const _audioSM = {
+  state: 'CALM',
+  buildCount: 0, flashCount: 0, superCount: 0,
+  bassTrace: [], pitchTrace: [], traceLen: 20,
+  multiplier: 1.0, bonusMul: 1.3,
+  color: [255,0,0], intensity: 0, mode: 'pulse',
+};
+
+const _pitchColors = {
+  deepBass: [255,30,30], bass: [255,50,50],
+  lowMid: [160,50,220], mid: [40,80,255], high: [0,220,255],
+};
+
+function _pitchToColor(hz) {
+  if(hz<70) return _pitchColors.deepBass;
+  if(hz<100) return _pitchColors.bass;
+  if(hz<200) return _pitchColors.lowMid;
+  if(hz<300) return _pitchColors.mid;
+  return _pitchColors.high;
+}
+
+async function _initAudioCapture() {
+  if(_audioActive) return;
+  try {
+    _audioStream = await navigator.mediaDevices.getUserMedia({audio:true, video:false});
+    _audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const src = _audioCtx.createMediaStreamSource(_audioStream);
+    _audioAnalyser = _audioCtx.createAnalyser();
+    _audioAnalyser.fftSize = 2048;
+    _audioAnalyser.smoothingTimeConstant = 0.6;
+    src.connect(_audioAnalyser);
+    _audioData = new Uint8Array(_audioAnalyser.frequencyBinCount);
+    _audioActive = true;
+    _audioSM.state='CALM'; _audioSM.buildCount=0; _audioSM.flashCount=0;
+    _audioSM.superCount=0; _audioSM.bassTrace=[]; _audioSM.pitchTrace=[];
+  } catch(e) {
+    _audioActive = false;
+  }
+}
+
+function _stopAudioCapture() {
+  if(_audioStream) { _audioStream.getTracks().forEach(t=>t.stop()); _audioStream=null; }
+  if(_audioCtx) { _audioCtx.close().catch(()=>{}); _audioCtx=null; }
+  _audioAnalyser=null; _audioData=null; _audioActive=false;
+}
+
+function _getAudioBands() {
+  if(!_audioActive||!_audioAnalyser||!_audioData) return null;
+  _audioAnalyser.getByteFrequencyData(_audioData);
+  const bins=_audioData.length, sr=_audioCtx.sampleRate, binHz=sr/_audioAnalyser.fftSize;
+
+  let bassSum=0,bassN=0;
+  const bassStart=Math.floor(20/binHz), bassEnd=Math.min(Math.ceil(200/binHz),bins);
+  for(let i=bassStart;i<bassEnd;i++){bassSum+=_audioData[i];bassN++;}
+  const bassAmp=bassN>0?bassSum/bassN/255:0;
+
+  let maxVal=0,maxIdx=1;
+  for(let i=1;i<bins;i++){if(_audioData[i]>maxVal){maxVal=_audioData[i];maxIdx=i;}}
+  const dominantHz=maxIdx*binHz;
+
+  const sm=_audioSM;
+  sm.bassTrace.push(bassAmp); if(sm.bassTrace.length>sm.traceLen) sm.bassTrace.shift();
+  sm.pitchTrace.push(dominantHz); if(sm.pitchTrace.length>sm.traceLen) sm.pitchTrace.shift();
+
+  const avg=sm.bassTrace.reduce((a,b)=>a+b,0)/sm.bassTrace.length;
+  const std=Math.sqrt(sm.bassTrace.reduce((a,b)=>a+(b-avg)**2,0)/sm.bassTrace.length);
+  const threshold=avg+sm.multiplier*std;
+  const bonus=sm.bonusMul*std;
+  const intensity=bassAmp-avg;
+  const pitch=sm.pitchTrace.reduce((a,b)=>a+b,0)/sm.pitchTrace.length;
+
+  sm.color=_pitchToColor(pitch);
+
+  if(sm.state==='CALM'){
+    sm.buildCount=0; sm.mode='pulse';
+    sm.intensity=Math.max(0,intensity/(threshold||0.01));
+    if(intensity>threshold*0.5) sm.state='BUILD';
+  } else if(sm.state==='BUILD'){
+    sm.buildCount++;
+    if(sm.buildCount<100){sm.mode='pulse';sm.intensity=0.4+sm.buildCount/100*0.3;}
+    else if(sm.buildCount<200){sm.mode='pulse';sm.intensity=0.7;}
+    else if(sm.buildCount<230){sm.mode='flash';sm.intensity=0.85;}
+    else{sm.mode='flash';sm.intensity=0.95;}
+    if(intensity>threshold+bonus){sm.state='FLASH';sm.flashCount=0;}
+    if(intensity<threshold*0.3) sm.state='CALM';
+  } else if(sm.state==='FLASH'){
+    sm.flashCount++;
+    if(sm.flashCount<=2){sm.mode='flash';sm.color=[255,255,255];sm.intensity=1.0;}
+    else{sm.mode='eyesore';sm.intensity=1.0;sm.state='STROBE';sm.superCount=0;}
+  } else if(sm.state==='STROBE'){
+    sm.superCount++; sm.mode='strobe';
+    sm.intensity=0.9+Math.sin(sm.superCount*0.5)*0.1;
+    if(intensity<threshold+bonus+0.05) sm.state='CALM';
+  }
+
+  let midSum=0,midN=0,highSum=0,highN=0;
+  const midEnd=Math.ceil(2000/binHz);
+  for(let i=bassEnd;i<Math.min(midEnd,bins);i++){midSum+=_audioData[i];midN++;}
+  for(let i=midEnd;i<bins;i++){highSum+=_audioData[i];highN++;}
+
+  return {
+    bass:bassAmp, mid:midN>0?midSum/midN/255:0, high:highN>0?highSum/highN/255:0,
+    energy:sm.intensity, pitchColor:sm.color, mode:sm.mode, smState:sm.state
+  };
+}
+
+function _extractAuraColors(imgUrl) {
+  if(_auraTrack === imgUrl) return; // already extracted
+  _auraTrack = imgUrl;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    c.width = 64; c.height = 64;
+    ctx.drawImage(img, 0, 0, 64, 64);
+    const data = ctx.getImageData(0, 0, 64, 64).data;
+
+    // Sample regions: corners + center + edges for diverse colors
+    const regions = [
+      [4,4,12,12],   [52,4,12,12],    // top-left, top-right
+      [4,52,12,12],  [52,52,12,12],   // bottom-left, bottom-right
+      [24,24,16,16], [24,4,16,12],    // center, top-center
+      [4,24,12,16],  [52,24,12,16],   // left-center, right-center
+    ];
+
+    const colors = regions.map(([rx,ry,rw,rh]) => {
+      let r=0,g=0,b=0,n=0;
+      for(let y=ry;y<ry+rh;y++) for(let x=rx;x<rx+rw;x++){
+        const i=(y*64+x)*4;
+        r+=data[i]; g+=data[i+1]; b+=data[i+2]; n++;
+      }
+      return [Math.round(r/n), Math.round(g/n), Math.round(b/n)];
+    });
+
+    // Boost saturation slightly for more vivid aura
+    const boost = ([r,g,b]) => {
+      const max=Math.max(r,g,b), min=Math.min(r,g,b);
+      const mid=(max+min)/2;
+      const f=1.8; // saturation boost
+      return [
+        Math.min(255,Math.round(mid+(r-mid)*f)),
+        Math.min(255,Math.round(mid+(g-mid)*f)),
+        Math.min(255,Math.round(mid+(b-mid)*f))
+      ];
+    };
+
+    // Pick the 4 most distinct colors
+    const boosted = colors.map(boost);
+    // Sort by luminance variety
+    const lum = ([r,g,b]) => r*0.299+g*0.587+b*0.114;
+    boosted.sort((a,b) => lum(a)-lum(b));
+    // Pick spread: darkest, 1/3, 2/3, brightest
+    const pick = [boosted[0], boosted[2], boosted[5], boosted[7]];
+    _auraColors = pick; // store as [[r,g,b], ...]
+
+    // Start animation if not running
+    if(!_auraRafId && tvMode==='music') _auraAnimate();
+  };
+  img.onerror = () => {
+    _auraColors = [[26,26,46],[22,22,43],[10,10,21],[26,26,46]];
+  };
+  img.src = imgUrl;
+}
+
+function _auraAnimate() {
+  const el = document.getElementById('tv-aura-bg');
+  if(!el || tvMode!=='music'){_auraRafId=null; return;}
+
+  const audio = _getAudioBands();
+  const speed = _spotState.playing ? 0.002 : 0.0005;
+  _auraPhase += speed;
+  const p = _auraPhase;
+  const sm = _auraSmooth;
+  const L = _auraLerp;
+
+  const rawBass=audio?audio.bass:0.5+Math.sin(p*2.5)*0.3;
+  const rawMid=audio?audio.mid:0.4+Math.cos(p*2.0)*0.25;
+  const rawHigh=audio?audio.high:0.3+Math.sin(p*1.8)*0.2;
+  const rawEnergy=audio?audio.energy:(_spotState.playing?0.5:0.2);
+
+  sm.bass=_smoothVal(sm.bass,rawBass,L);
+  sm.mid=_smoothVal(sm.mid,rawMid,L);
+  sm.high=_smoothVal(sm.high,rawHigh,L);
+  sm.energy=_smoothVal(sm.energy,rawEnergy,L);
+  const bass=sm.bass,mid=sm.mid,high=sm.high,energy=sm.energy;
+
+  const c=_auraColors;
+  let tSpeedMul=1,tAlphaMul=1,tSizeMul=1;
+  let rawPitchColor=c[0];
+  let mode='pulse';
+  if(audio&&audio.pitchColor){rawPitchColor=audio.pitchColor;mode=audio.mode;}
+
+  if(mode==='flash'){tSpeedMul=1.3;tAlphaMul=1.15;tSizeMul=1.1;}
+  else if(mode==='strobe'){tSpeedMul=1.5;tAlphaMul=1.25;tSizeMul=1.15;}
+  else if(mode==='eyesore'){tSpeedMul=1.8;tAlphaMul=1.35;tSizeMul=1.2;}
+
+  sm.speedMul=_smoothVal(sm.speedMul,tSpeedMul,L*0.5);
+  sm.alphaMul=_smoothVal(sm.alphaMul,tAlphaMul,L*0.5);
+  sm.sizeMul=_smoothVal(sm.sizeMul,tSizeMul,L*0.5);
+
+  const biasedPitch=_biasToAlbumArt(rawPitchColor,c,0.55);
+  sm.color=_smoothColor(sm.color,biasedPitch,_auraColorLerp);
+  const pc=sm.color.map(Math.round);
+
+  const colors=[pc,[Math.min(255,pc[0]+40),Math.min(255,pc[1]+40),Math.min(255,pc[2]+40)],c[0],c[1%c.length],c[2%c.length],c[3%c.length]];
+
+  const szM=sm.sizeMul;
+  const b1=(1+bass*0.5)*szM,b2=(1+mid*0.4)*szM,b3=1+high*0.45;
+  const b4=(1+bass*0.35)*szM,b5=1+mid*0.38,b6=1+energy*0.4;
+
+  const orbitMul=(1+energy*0.8)*sm.speedMul;
+  const x1=25+Math.sin(p*0.5*orbitMul)*30,y1=30+Math.cos(p*0.4*orbitMul)*30;
+  const x2=75+Math.sin(p*0.7*orbitMul+2)*28,y2=65+Math.cos(p*0.5*orbitMul+1)*28;
+  const x3=50+Math.sin(p*0.3*orbitMul+4)*35,y3=50+Math.cos(p*0.6*orbitMul+3)*35;
+  const x4=40+Math.cos(p*0.45*orbitMul+1)*32,y4=75+Math.sin(p*0.65*orbitMul)*25;
+  const x5=65+Math.sin(p*0.55*orbitMul+3)*30,y5=25+Math.cos(p*0.75*orbitMul+2)*25;
+  const x6=50+Math.cos(p*0.35*orbitMul+5)*28,y6=50+Math.sin(p*0.85*orbitMul+1)*30;
+
+  const s1=70*b1,s2=65*b2,s3=80*b3,s4=60*b4,s5=55*b5,s6=75*b6;
+
+  const aBase=(0.25+energy*0.45)*sm.alphaMul;
+  const a=(band)=>Math.min(1,aBase+band*0.2);
+
+  let strobeLayer='';
+  if(mode==='strobe'||mode==='eyesore'){
+    const flash=(0.5+Math.sin(p*15)*0.5)*0.12*sm.alphaMul;
+    strobeLayer=`radial-gradient(ellipse 80% 60% at 50% 50%, rgba(255,255,255,${flash.toFixed(3)}) 0%, transparent 65%),`;
+  }
+  if(audio&&rawBass>0.7){
+    const kick=Math.pow(rawBass,2)*0.25;
+    strobeLayer=`radial-gradient(ellipse 100% 80% at 50% 55%, rgba(${pc[0]},${pc[1]},${pc[2]},${kick.toFixed(3)}) 0%, transparent 60%),`
+      +`radial-gradient(ellipse 60% 50% at 50% 50%, rgba(255,255,255,${(kick*0.4).toFixed(3)}) 0%, transparent 50%),`+strobeLayer;
+  }
+
+  const rgba=(i,alpha)=>`rgba(${colors[i][0]},${colors[i][1]},${colors[i][2]},${Math.min(1,alpha).toFixed(3)})`;
+  el.style.background=`
+    ${strobeLayer}
+    radial-gradient(ellipse ${s1}% ${s1*0.8}% at ${x1}% ${y1}%, ${rgba(0,a(bass))} 0%, ${rgba(0,0)} 80%),
+    radial-gradient(ellipse ${s2}% ${s2*0.9}% at ${x2}% ${y2}%, ${rgba(1,a(mid))} 0%, ${rgba(1,0)} 80%),
+    radial-gradient(ellipse ${s3}% ${s3*0.7}% at ${x3}% ${y3}%, ${rgba(2,a(high))} 0%, ${rgba(2,0)} 85%),
+    radial-gradient(ellipse ${s4}% ${s4*0.85}% at ${x4}% ${y4}%, ${rgba(3,a(bass))} 0%, ${rgba(3,0)} 80%),
+    radial-gradient(ellipse ${s5}% ${s5*0.9}% at ${x5}% ${y5}%, ${rgba(4,a(mid))} 0%, ${rgba(4,0)} 75%),
+    radial-gradient(ellipse ${s6}% ${s6*0.8}% at ${x6}% ${y6}%, ${rgba(5,a(energy))} 0%, ${rgba(5,0)} 80%),
+    #05050a
+  `;
+
+  _auraRafId = requestAnimationFrame(_auraAnimate);
+}
+
+function _auraStop() {
+  if(_auraRafId){cancelAnimationFrame(_auraRafId);_auraRafId=null;}
+  _stopAudioCapture();
+}
+
+function _spotInterpolatedProg() {
+  if(!_spotState.playing) return _spotState.prog;
+  const elapsed = Date.now() - _spotState.fetchedAt;
+  return Math.min(_spotState.prog + elapsed, _spotState.dur);
+}
+
+function _spotFmtTime(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+// 1-second progress ticker — updates bar + time without re-fetching
+function _spotTickProgress(){
+  const bar=document.getElementById('spot-prog-bar');
+  const tCur=document.getElementById('spot-time-cur');
+  if(!bar||!tCur) return;
+  const cur=_spotInterpolatedProg();
+  const pct=_spotState.dur>0?Math.round(cur/_spotState.dur*100):0;
+  bar.style.width=pct+'%';
+  tCur.textContent=_spotFmtTime(cur);
+}
+
+
+function renderTVMusic() {
+  const now=new Date();
+  let root=document.querySelector('.tv');
+  const isNew=!root || root.dataset.mode!=='music';
+  if(!root){root=document.createElement('div');root.className='tv';}
+  root.dataset.mode='music';
+
+  // Build metrics strip from tvData
+  const g=tvData.grader, d=tvData.dash, t=g.totals, tl=g.timeline;
+  const totalJ=t.tool_call_judgments+t.text_judgments+t.coherence_scores+t.vm_log_judgments+t.not_called_recoveries+t.diagnoses;
+
+  // Mini sparkline SVG from timeline
+  function spark(data,color){
+    if(!data.length) return '';
+    const max=Math.max(...data,1);
+    const w=80,h=24;
+    const pts=data.map((v,i)=>`${(i/(data.length-1))*w},${h-(v/max)*h}`).join(' ');
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="overflow:visible;flex-shrink:0">
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-opacity="0.5"/>
+    </svg>`;
+  }
+
+  const prData=tl.map(x=>x.pass_rate);
+  const runData=tl.map(x=>x.runs);
+
+  const metrics=[
+    {lbl:'RUNS',val:g.total_runs.toLocaleString(),spark:spark(runData,'#60a5fa'),color:'#60a5fa'},
+    {lbl:'JUDGMENTS',val:totalJ.toLocaleString(),spark:'',color:'#a78bfa'},
+    {lbl:'PASS RATE',val:g.pass_rate+'%',spark:spark(prData,'#4ade80'),color:g.pass_rate>=60?'#4ade80':'#f87171'},
+    {lbl:'COHERENCE',val:g.avg_coherence_score||'--',spark:'',color:'#22d3ee'},
+    {lbl:'VM',val:g.vm_adoption.runs_pct+'%',spark:'',color:'#f472b6'},
+  ];
+
+  let metricsInner='';
+  for(const m of metrics){
+    metricsInner+=`<div style="display:flex;align-items:center;gap:10px;padding:8px 16px;background:rgba(24,24,27,0.25);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.03);border-radius:10px">
+      ${m.spark}
+      <div>
+        <div style="font-size:9px;color:#3f3f46;letter-spacing:1px">${m.lbl}</div>
+        <div style="font-size:16px;font-weight:700;color:${m.color};opacity:0.7;font-variant-numeric:tabular-nums;letter-spacing:-0.5px">${m.val}</div>
+      </div>
+    </div>`;
+  }
+  let metricsH=`<div id="tv-music-metrics" style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:0 48px;position:relative;z-index:2">${metricsInner}</div>`;
+
+  // Ticker
+  let tickH=`<div class="tv-ticker">
+    <div class="tv-tick"><span class="tv-tick-live">LIVE</span></div>
+    <div style="flex:1"></div>
+    <div class="tv-clock" id="tv-clock">${now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</div>
+    <button class="tv-exit-btn" onclick="toggleTVMode()" style="margin-left:8px">Dashboard</button>
+    <button class="tv-exit-btn" onclick="exitTV()">ESC</button>
+  </div>`;
+
+  // On data refresh, only update metrics — don't touch the player
+  if(!isNew){
+    const ms=root.querySelector('#tv-music-metrics');
+    if(ms) ms.innerHTML=metricsInner;
+    return;
+  }
+
+  root.innerHTML=`
+    <div id="tv-aura-bg" style="position:absolute;inset:0;z-index:0;transition:background 2s ease"></div>
+    <div class="tv-grid" style="opacity:0.3"></div>
+    <div class="tv-topline"></div>
+    <div class="tv-head">
+      <div class="tv-logo-wrap">
+        <div class="tv-logo-icon">${ASHR_LOGO_SVG}</div>
+        <div class="tv-logo-text-wrap">
+          <div class="tv-logo-text">ashr</div>
+          <div class="tv-subtitle">System Health</div>
+        </div>
+      </div>
+    </div>
+    <div id="tv-pills-row" style="flex:1;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;padding:16px 48px;gap:48px;transition:all 0.4s cubic-bezier(0.22,1,0.36,1)">
+      <!-- Music pill -->
+      <div id="tv-music-pill" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;max-width:760px;transition:all 0.4s cubic-bezier(0.22,1,0.36,1)">
+        <div id="tv-music-player" style="width:100%"></div>
+        ${metricsH}
+      </div>
+
+      <!-- Terminal pills are inserted here dynamically by spawnTerminal() -->
+
+      <!-- File preview pill (shown when claude edits a file) -->
+      <div id="tv-file-pill" style="display:none;width:100%;max-width:480px;height:100%;max-height:560px;
+        background:rgba(24,24,27,0.35);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);
+        border:1px solid rgba(255,255,255,0.06);border-radius:28px;
+        box-shadow:0 24px 80px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05);
+        flex-direction:column;overflow:hidden;transition:all 0.4s cubic-bezier(0.22,1,0.36,1)">
+
+        <!-- Header -->
+        <div id="tv-file-header" style="display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,0.04);flex-shrink:0">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2" style="flex-shrink:0"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span id="tv-file-name" style="font-size:11px;font-weight:600;color:#a1a1aa;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">file.py</span>
+          <span id="tv-file-lines" style="font-size:10px;color:#3f3f46"></span>
+          <!-- Size picker -->
+          <select id="tv-file-size-picker" onchange="tvPreviewSize(this.value)"
+            style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:6px;color:#52525b;font-size:9px;font-family:inherit;padding:2px 6px;cursor:pointer;outline:none">
+            <option value="auto">auto</option>
+            <option value="desktop">desktop</option>
+            <option value="mobile">mobile</option>
+            <option value="tablet">tablet</option>
+            <option value="wide">wide</option>
+            <option value="square">square</option>
+            <option value="code">code</option>
+          </select>
+          <button onclick="tvFileClose()" style="background:none;border:none;color:#3f3f46;cursor:pointer;font-size:14px;padding:2px 6px;line-height:1">&times;</button>
+        </div>
+
+        <!-- Code area -->
+        <pre id="tv-file-code" style="flex:1;overflow:auto;margin:0;padding:14px 16px;
+          font-family:'SF Mono','Fira Code','Cascadia Code',monospace;font-size:12px;line-height:1.6;
+          color:#d4d4d8;tab-size:2;white-space:pre;background:none"></pre>
+        <!-- Rendered preview (for HTML/CSS/UI files) -->
+        <iframe id="tv-file-render" style="display:none;flex:1;border:none;border-radius:0 0 28px 28px;background:#fff"></iframe>
+      </div>
+    </div>
+
+    <!-- Open Claude button (in ticker area) -->
+    <div id="tv-claude-toggle" style="position:fixed;right:48px;bottom:80px;z-index:9999;display:flex;gap:12px">
+      <div onclick="spawnTerminal('claude')" class="tv-card" style="cursor:pointer;padding:16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:72px;--glow:rgba(217,119,87,0.3)">
+        <div class="tv-card-glow"></div>
+        <svg width="28" height="28" viewBox="0 6.603 1192.672 1193.397" style="position:relative">
+          <path d="m233.96 800.215 234.684-131.678 3.947-11.436-3.947-6.363h-11.436l-39.221-2.416-134.094-3.624-116.296-4.832-112.67-6.04-28.35-6.04-26.577-35.035 2.738-17.477 23.84-16.027 34.147 2.98 75.463 5.155 113.235 7.812 82.147 4.832 121.692 12.644h19.329l2.738-7.812-6.604-4.832-5.154-4.832-117.182-79.41-126.845-83.92-66.443-48.321-35.92-24.484-18.12-22.953-7.813-50.093 32.618-35.92 43.812 2.98 11.195 2.98 44.375 34.147 94.792 73.37 123.786 91.167 18.12 15.06 7.249-5.154.886-3.624-8.135-13.61-67.329-121.692-71.838-123.785-31.974-51.302-8.456-30.765c-2.98-12.645-5.154-23.275-5.154-36.242l37.127-50.416 20.537-6.604 49.53 6.604 20.86 18.121 30.765 70.39 49.852 110.818 77.315 150.684 22.631 44.698 12.08 41.396 4.51 12.645h7.813v-7.248l6.362-84.886 11.759-104.215 11.436-134.094 3.946-37.772 18.685-45.262 37.127-24.482 28.994 13.852 23.839 34.148-3.303 22.067-14.174 92.134-27.785 144.323-18.121 96.644h10.55l12.08-12.08 48.887-64.913 82.147-102.685 36.242-40.752 42.282-45.02 27.14-21.423h51.303l37.772 56.135-16.913 57.986-52.832 67.007-43.812 56.779-62.82 84.563-39.22 67.651 3.623 5.396 9.343-.886 141.906-30.201 76.671-13.852 91.49-15.705 41.396 19.329 4.51 19.65-16.269 40.189-97.852 24.16-114.764 22.954-170.9 40.43-2.093 1.53 2.416 2.98 76.993 7.248 32.94 1.771h80.617l150.12 11.195 39.222 25.933 23.517 31.732-3.946 24.16-60.403 30.766-81.503-19.33-190.228-45.26-65.235-16.27h-9.02v5.397l54.362 53.154 99.624 89.96 124.752 115.973 6.362 28.671-16.027 22.63-16.912-2.415-109.611-82.47-42.282-37.127-95.758-80.618h-6.363v8.456l22.067 32.296 116.537 175.167 6.04 53.719-8.456 17.476-30.201 10.55-33.181-6.04-68.215-95.758-70.39-107.84-56.778-96.644-6.926 3.947-33.503 360.886-15.705 18.443-36.243 13.852-30.201-22.953-16.027-37.127 16.027-73.37 19.329-95.758 15.704-76.107 14.175-94.55 8.456-31.41-.563-2.094-6.927.886-71.275 97.852-108.402 146.497-85.772 91.812-20.537 8.134-35.597-18.443 3.301-32.94 19.893-29.315 118.712-151.007 71.597-93.583 46.228-54.04-.322-7.813h-2.738l-315.302 204.725-56.135 7.248-24.16-22.63 2.98-37.128 11.435-12.08 94.792-65.236-.322.323z" fill="#D97757"/>
+        </svg>
+        <div style="font-size:9px;color:#71717a;letter-spacing:0.5px">Claude</div>
+      </div>
+      <div onclick="spawnTerminal('shell')" class="tv-card" style="cursor:pointer;padding:16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:72px;--glow:rgba(74,222,128,0.3)">
+        <div class="tv-card-glow"></div>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#86efac" stroke-width="1.5" style="position:relative">
+          <rect x="2" y="3" width="20" height="18" rx="3" fill="#86efac" opacity="0.1"/>
+          <rect x="2" y="3" width="20" height="18" rx="3"/>
+          <polyline points="6 10 10 14 6 18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="13" y1="18" x2="18" y2="18" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div style="font-size:9px;color:#71717a;letter-spacing:0.5px">Shell</div>
+      </div>
+    </div>
+
+    ${tickH}
+  `;
+  if(!root.parentNode) document.body.appendChild(root);
+
+  if(window._tvClockInterval)clearInterval(window._tvClockInterval);
+  window._tvClockInterval=setInterval(()=>{
+    const el=document.getElementById('tv-clock');
+    if(el)el.textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    _spotTickProgress();
+  },1000);
+
+  updateTVMusicPlayer();
+  if(window._tvMusicInterval)clearInterval(window._tvMusicInterval);
+  // Stop dashboard spotify poller when music mode is active (avoid double-polling)
+  if(window._tvSpotifyInterval){clearInterval(window._tvSpotifyInterval);window._tvSpotifyInterval=null;}
+  window._tvMusicInterval=setInterval(updateTVMusicPlayer,5000);
+
+  // Start aura animation + audio capture
+  _initAudioCapture();
+  if(!_auraRafId) _auraAnimate();
+}
+
+// Instantly render a cached track into the main card without full refresh
+function _spotRenderFromCache(trackData){
+  const player = document.getElementById('tv-music-player');
+  if(!player) return;
+  const t = trackData;
+  const artist = t.artists?t.artists.map(a=>a.name).join(', '):'';
+  const alb = t.album||{};
+  const art = alb.images&&alb.images.length?alb.images[0].url:'';
+  const dur = t.duration_ms||1;
+
+  // Update interpolation state for the new track
+  _spotState = {prog:0, dur, playing:true, fetchedAt:Date.now(), track:t.id};
+  if(art) _extractAuraColors(art);
+
+  // Find the main card (first child > first child with the player content)
+  const mainCard = player.querySelector('[data-spot-main]');
+  if(!mainCard) return;
+
+  // Update art
+  const artEl = mainCard.querySelector('[data-spot-art]');
+  if(artEl && art) { artEl.src = art; }
+  const artGlow = mainCard.querySelector('[data-spot-art-glow]');
+  if(artGlow && art) { artGlow.style.backgroundImage = `url('${art}')`; }
+
+  // Update text
+  const nameEl = mainCard.querySelector('[data-spot-name]');
+  if(nameEl) nameEl.textContent = t.name||'Unknown';
+  const artistEl = mainCard.querySelector('[data-spot-artist]');
+  if(artistEl) artistEl.textContent = artist;
+  const albumEl = mainCard.querySelector('[data-spot-album]');
+  if(albumEl) albumEl.textContent = alb.name||'';
+  const statusEl = mainCard.querySelector('[data-spot-status]');
+  if(statusEl) statusEl.textContent = 'Now Playing';
+
+  // Reset progress
+  const bar = document.getElementById('spot-prog-bar');
+  if(bar) bar.style.width = '0%';
+  const timeCur = document.getElementById('spot-time-cur');
+  if(timeCur) timeCur.textContent = '0:00';
+  const timeDur = mainCard.querySelector('[data-spot-dur]');
+  if(timeDur) timeDur.textContent = _spotFmtTime(dur);
+
+  // Shift queue visually — remove first queue card
+  const qCards = player.querySelectorAll('[data-spot-queue]');
+  if(qCards.length) qCards[0].remove();
+}
+
+function spotCmd(endpoint){
+  const isSkip = endpoint.includes('/next') || endpoint.includes('/prev');
+  const isNext = endpoint.includes('/next');
+  const player = document.getElementById('tv-music-player');
+
+  if(isSkip && player && player.firstElementChild){
+    const wrapper = player.firstElementChild;
+    const mainCard = wrapper.querySelector('[data-spot-main]');
+
+    if(isNext && _spotQueue.length > 0){
+      // Animate current card out
+      if(mainCard) mainCard.classList.add('spot-skip-out-next');
+
+      // Fire API in background
+      api('POST',endpoint);
+
+      // After out-animation, render cached next track immediately
+      setTimeout(()=>{
+        if(mainCard) mainCard.classList.remove('spot-skip-out-next');
+        const nextTrack = _spotQueue.shift();
+        _spotRenderFromCache(nextTrack);
+        if(mainCard) mainCard.classList.add('spot-skip-in');
+        // Sync real data later
+        setTimeout(()=>{ updateTVMusicPlayer(); }, 1500);
+      }, 350);
+    } else {
+      // No cache — fallback to full refresh
+      if(mainCard) mainCard.classList.add(isNext?'spot-skip-out-next':'spot-skip-out-prev');
+      api('POST',endpoint).then(()=>{
+        setTimeout(()=>{
+          updateTVMusicPlayer().then(()=>{
+            const mc = player.querySelector('[data-spot-main]');
+            if(mc) mc.classList.add('spot-skip-in');
+          });
+          updateSpotifyWidget();
+        }, 350);
+      });
+    }
+  } else {
+    api('POST',endpoint).then(()=>{ setTimeout(updateTVMusicPlayer,300); });
+  }
+}
+
+async function spotSkipTo(n){
+  const player = document.getElementById('tv-music-player');
+  const mainCard = player&&player.querySelector('[data-spot-main]');
+
+  if(mainCard) mainCard.classList.add('spot-skip-out-next');
+
+  // Fire all skip calls in background
+  const skipPromise = (async()=>{ for(let i=0;i<n;i++) await api('POST','/api/spotify/next'); })();
+
+  // After out-animation, render cached target track immediately
+  setTimeout(()=>{
+    if(mainCard) mainCard.classList.remove('spot-skip-out-next');
+    if(_spotQueue.length >= n){
+      // Remove skipped tracks from cache, render the target
+      for(let i=0;i<n-1;i++) _spotQueue.shift();
+      const targetTrack = _spotQueue.shift();
+      _spotRenderFromCache(targetTrack);
+    }
+    if(mainCard) mainCard.classList.add('spot-skip-in');
+    // Full sync after API calls complete
+    skipPromise.then(()=>{ setTimeout(()=>{ updateTVMusicPlayer(); }, 1000); });
+  }, 350);
+}
+
+
+// ── File preview pill ──
+let _filePreviewOpen = false;
+let _fileRefreshInterval = null;
+
+async function tvFilePreview(fpath) {
+  // Handle pushed content
+  if(fpath === '__content__') {
+    await _tvLoadContent();
+    if(!_filePreviewOpen) {
+      _filePreviewOpen = true;
+      const pill = document.getElementById('tv-file-pill');
+      const musicPill = document.getElementById('tv-music-pill');
+      if(pill) pill.style.display = 'flex';
+      if(musicPill) musicPill.style.maxWidth = '320px';
+    }
+    return;
+  }
+
+  // Auto-refresh the file every 2s while it's open (catches edits in progress)
+  if(_fileRefreshInterval) clearInterval(_fileRefreshInterval);
+  // Auto-refresh only for code files, not HTML (animations would restart)
+  _fileRefreshInterval = setInterval(() => {
+    if(!_filePreviewOpen || !window._lastPreviewPath) return;
+    if(window._lastPreviewPath === '__content__') return;
+    const ext = window._lastPreviewPath.split('.').pop().toLowerCase();
+    if(_renderExts.has(ext) || _imageExts.has(ext)) return; // skip HTML/images
+    _tvFileLoad(window._lastPreviewPath);
+  }, 2000);
+  // Auto-detect best preview size
+  const ext = fpath.split('.').pop().toLowerCase();
+  const autoSize = _autoPreviewSize(ext, fpath);
+  tvPreviewSize(autoSize);
+  const picker = document.getElementById('tv-file-size-picker');
+  if(picker) picker.value = autoSize;
+
+  await _tvFileLoad(fpath);
+
+  if(!_filePreviewOpen) {
+    _filePreviewOpen = true;
+    const pill = document.getElementById('tv-file-pill');
+    const musicPill = document.getElementById('tv-music-pill');
+    if(pill) pill.style.display = 'flex';
+    if(musicPill) musicPill.style.maxWidth = '320px';
+  }
+}
+
+async function _tvLoadContent() {
+  const name = document.getElementById('tv-file-name');
+  const lines = document.getElementById('tv-file-lines');
+  const code = document.getElementById('tv-file-code');
+  const render = document.getElementById('tv-file-render');
+  if(!code || !render) return;
+
+  if(name) { name.textContent = 'Live Context'; name.title = 'Pushed by Claude'; }
+  if(lines) lines.textContent = '';
+
+  code.style.display = 'none';
+  render.style.display = 'flex';
+  const url = '/api/live-content-html?t=' + Date.now();
+  render.src = url;
+
+  tvPreviewSize('desktop');
+  const picker = document.getElementById('tv-file-size-picker');
+  if(picker) picker.value = 'desktop';
+}
+
+const _renderExts = new Set(['html','htm','svg']);
+const _imageExts = new Set(['png','jpg','jpeg','gif','webp','ico','bmp']);
+let _fileContentHash = null;
+let _liveContentTs = 0;
+
+// Preview size presets: [maxWidth, maxHeight, aspect description]
+const _previewSizes = {
+  desktop:  {maxWidth:'720px', maxHeight:'480px'},  // 3:2 landscape
+  mobile:   {maxWidth:'320px', maxHeight:'580px'},  // 9:19 portrait
+  tablet:   {maxWidth:'520px', maxHeight:'520px'},  // 1:1 square-ish
+  square:   {maxWidth:'480px', maxHeight:'480px'},  // 1:1
+  wide:     {maxWidth:'800px', maxHeight:'420px'},  // 16:9
+  code:     {maxWidth:'480px', maxHeight:'560px'},  // default tall
+  auto:     {maxWidth:'480px', maxHeight:'560px'},  // fallback
+};
+let _previewSize = 'auto';
+
+function tvPreviewSize(preset) {
+  const s = _previewSizes[preset] || _previewSizes.auto;
+  _previewSize = preset;
+  const pill = document.getElementById('tv-file-pill');
+  if(!pill) return;
+  pill.style.maxWidth = s.maxWidth;
+  pill.style.maxHeight = s.maxHeight;
+  // Update header indicator
+  const indicator = document.getElementById('tv-file-size-label');
+  if(indicator) indicator.textContent = preset;
+}
+
+function _autoPreviewSize(ext, path) {
+  ext = (ext||'').toLowerCase();
+  if(_imageExts.has(ext)) return 'square';
+  if(_renderExts.has(ext)) {
+    // Check path hints for mobile/desktop
+    const lp = (path||'').toLowerCase();
+    if(lp.includes('mobile') || lp.includes('m_') || lp.includes('-m.')) return 'mobile';
+    if(lp.includes('tablet') || lp.includes('ipad')) return 'tablet';
+    return 'desktop';
+  }
+  return 'code';
+}
+
+async function _tvFileLoad(fpath) {
+  try {
+    const data = await api('GET', '/api/file-preview?path=' + encodeURIComponent(fpath));
+    if(data.error) return;
+
+    // Skip rewrite if content hasn't changed
+    const hash = data.content ? data.content.length + '_' + data.lines : null;
+    if(hash && hash === _fileContentHash) return;
+    _fileContentHash = hash;
+
+    const name = document.getElementById('tv-file-name');
+    const lines = document.getElementById('tv-file-lines');
+    const code = document.getElementById('tv-file-code');
+    const render = document.getElementById('tv-file-render');
+    if(!code||!render) return;
+
+    if(name) { name.textContent = data.name; name.title = data.path; }
+    if(lines) lines.textContent = data.lines + ' lines';
+
+    const ext = (data.ext||'').toLowerCase();
+    const isRenderable = _renderExts.has(ext);
+    const isImage = _imageExts.has(ext);
+
+    if(isImage || isRenderable) {
+      code.style.display = 'none';
+      render.style.display = 'flex';
+      // Use /~fs/ path so relative URLs (images, css, js) resolve correctly
+      const url = '/~fs' + data.path;
+      if(render.src !== location.origin + url) render.src = url;
+    } else {
+      // Show code with line numbers
+      render.style.display = 'none';
+      code.style.display = 'block';
+      const scrollTop = code.scrollTop;
+      const codeLines = data.content.split('\n');
+      const numWidth = String(codeLines.length).length;
+      code.innerHTML = '';
+      codeLines.forEach((line, i) => {
+        const lineNum = String(i + 1).padStart(numWidth, ' ');
+        const numSpan = document.createElement('span');
+        numSpan.style.cssText = 'color:#27272a;user-select:none;margin-right:16px';
+        numSpan.textContent = lineNum;
+        const textSpan = document.createElement('span');
+        textSpan.textContent = line;
+        code.appendChild(numSpan);
+        code.appendChild(textSpan);
+        code.appendChild(document.createTextNode('\n'));
+      });
+      code.scrollTop = scrollTop;
+    }
+  } catch(e) {}
+}
+
+function tvFileClose() {
+  if(_fileRefreshInterval) { clearInterval(_fileRefreshInterval); _fileRefreshInterval = null; }
+  const pill = document.getElementById('tv-file-pill');
+  const musicPill = document.getElementById('tv-music-pill');
+  if(pill) pill.style.display = 'none';
+  _filePreviewOpen = false;
+  window._lastPreviewPath = null;
+  if(musicPill) {
+    musicPill.style.maxWidth = _claudePanelOpen ? '520px' : '760px';
+  }
+}
+
+
+// ── Terminal Manager (multiple Claude + shell instances) ──
+const _terminals = []; // [{id, type, term, fit, ws, pill}]
+let _termCounter = 0;
+let _termsPanelOpen = false;
+
+function _termTheme() {
+  return {
+    background: 'rgba(0,0,0,0)',
+    foreground: '#d4d4d8',
+    cursor: '#867AFE',
+    cursorAccent: '#05050a',
+    selectionBackground: 'rgba(134,122,254,0.25)',
+    black: '#09090b', red: '#f87171', green: '#4ade80', yellow: '#fbbf24',
+    blue: '#60a5fa', magenta: '#a78bfa', cyan: '#22d3ee', white: '#d4d4d8',
+    brightBlack: '#52525b', brightRed: '#fca5a5', brightGreen: '#86efac', brightYellow: '#fde68a',
+    brightBlue: '#93c5fd', brightMagenta: '#c4b5fd', brightCyan: '#67e8f9', brightWhite: '#f4f4f5',
+  };
+}
+
+function spawnTerminal(type) {
+  // type: 'claude' or 'shell'
+  const id = ++_termCounter;
+  const isShell = type === 'shell';
+  const label = isShell ? `shell #${id}` : `claude #${id}`;
+  const dotColor = isShell ? '#4ade80' : '#867AFE';
+  const wsPath = isShell ? '/ws/shell' : '/ws/claude';
+
+  // Create pill element
+  const pill = document.createElement('div');
+  pill.id = 'term-pill-' + id;
+  pill.style.cssText = `display:flex;width:100%;max-width:520px;height:100%;max-height:560px;
+    background:rgba(24,24,27,0.35);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);
+    border:1px solid rgba(255,255,255,0.06);border-radius:28px;
+    box-shadow:0 24px 80px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05);
+    flex-direction:column;overflow:hidden;transition:all 0.4s cubic-bezier(0.22,1,0.36,1)`;
+
+  pill.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid rgba(255,255,255,0.04);flex-shrink:0">
+      <div style="display:flex;gap:6px">
+        <div style="width:10px;height:10px;border-radius:50%;background:#ff5f57;cursor:pointer" onclick="closeTerminal(${id})"></div>
+        <div style="width:10px;height:10px;border-radius:50%;background:#febc2e"></div>
+        <div style="width:10px;height:10px;border-radius:50%;background:#28c840"></div>
+      </div>
+      <span style="font-size:11px;font-weight:500;color:${dotColor};flex:1;text-align:center;letter-spacing:0.5px">${label}</span>
+    </div>
+    <div id="term-container-${id}" style="flex:1;padding:4px 8px;overflow:hidden"></div>`;
+
+  // Insert into the pills row (before the file preview pill if it exists, otherwise append)
+  const row = document.getElementById('tv-pills-row');
+  const filePill = document.getElementById('tv-file-pill');
+  if(filePill) row.insertBefore(pill, filePill);
+  else row.appendChild(pill);
+
+  // Shrink music pill
+  const musicPill = document.getElementById('tv-music-pill');
+  if(musicPill && _terminals.length === 0) musicPill.style.maxWidth = '520px';
+
+  // Hide the open buttons if this is the first terminal
+  const toggleBtns = document.getElementById('tv-claude-toggle');
+  if(toggleBtns && _terminals.length === 0) toggleBtns.style.display = 'none';
+  _termsPanelOpen = true;
+
+  // Create xterm
+  const term = new Terminal({
+    cursorBlink: true, fontSize: 13,
+    fontFamily: "'SF Mono','Fira Code','Cascadia Code','Menlo',monospace",
+    theme: _termTheme(), allowTransparency: true, scrollback: 5000, convertEol: true,
+  });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.loadAddon(new WebLinksAddon.WebLinksAddon());
+
+  const entry = {id, type, term, fit, ws: null, pill};
+  _terminals.push(entry);
+
+  // Open after DOM insertion
+  setTimeout(() => {
+    const container = document.getElementById('term-container-' + id);
+    if(!container) return;
+    term.open(container);
+    fit.fit();
+
+    // Connect WebSocket
+    const ws = new WebSocket(`ws://127.0.0.1:8201${wsPath}`);
+    ws.binaryType = 'arraybuffer';
+    entry.ws = ws;
+
+    ws.onmessage = (e) => {
+      if(e.data instanceof ArrayBuffer) term.write(new Uint8Array(e.data));
+      else term.write(e.data);
+    };
+
+    ws.onclose = () => {
+      term.write('\\r\\n\\x1b[90m[disconnected — press Enter to reconnect]\\x1b[0m\\r\\n');
+      entry.ws = null;
+      const disposable = term.onData(data => {
+        if(data === '\\r' || data === '\\n') {
+          disposable.dispose();
+          term.write('\\r\\n\\x1b[33mReconnecting...\\x1b[0m\\r\\n');
+          const ws2 = new WebSocket(`ws://127.0.0.1:8201${wsPath}`);
+          ws2.binaryType = 'arraybuffer';
+          entry.ws = ws2;
+          ws2.onmessage = ws.onmessage;
+          ws2.onclose = ws.onclose;
+          ws2.onerror = ws.onerror;
+          ws2.onopen = () => { fit.fit(); const d=fit.proposeDimensions(); if(d) ws2.send(JSON.stringify({type:'resize',cols:d.cols,rows:d.rows})); };
+          term.onData(d => { if(entry.ws && entry.ws.readyState===1) entry.ws.send(d); });
+          term.onResize(({cols,rows}) => { if(entry.ws && entry.ws.readyState===1) entry.ws.send(JSON.stringify({type:'resize',cols,rows})); });
+        }
+      });
+    };
+
+    ws.onerror = () => { term.write('\\r\\n\\x1b[31m[connection failed]\\x1b[0m\\r\\n'); };
+
+    ws.onopen = () => {
+      fit.fit();
+      const dims = fit.proposeDimensions();
+      if(dims) ws.send(JSON.stringify({type:'resize', cols:dims.cols, rows:dims.rows}));
+    };
+
+    // Forward keystrokes
+    term.onData(data => { if(entry.ws && entry.ws.readyState === 1) entry.ws.send(data); });
+    term.onResize(({cols, rows}) => { if(entry.ws && entry.ws.readyState === 1) entry.ws.send(JSON.stringify({type:'resize', cols, rows})); });
+
+    term.focus();
+  }, 100);
+
+  // Start preview polling if first claude terminal
+  if(type === 'claude' && !window._previewPollInterval) {
+    window._previewPollInterval = setInterval(async () => {
+      try {
+        const r = await api('GET', '/api/open-preview');
+        if(r.path === '__content__') {
+          // Check if content has been updated since last render
+          const lc = await api('GET', '/api/live-content');
+          if(lc.ts && lc.ts !== _liveContentTs) {
+            _liveContentTs = lc.ts;
+            window._lastPreviewPath = '__content__';
+            _fileContentHash = null;
+            tvFilePreview('__content__');
+          }
+        } else if(r.path && r.path !== window._lastPreviewPath) {
+          window._lastPreviewPath = r.path;
+          _fileContentHash = null;
+          if(r.size && _previewSizes[r.size]) { tvPreviewSize(r.size); const pk=document.getElementById('tv-file-size-picker'); if(pk) pk.value=r.size; }
+          tvFilePreview(r.path);
+        }
+      } catch(e) {}
+    }, 1000);
+  }
+
+  // Refit all terminals on window resize
+  if(_terminals.length === 1) {
+    window.addEventListener('resize', () => { _terminals.forEach(t => { if(t.fit) try{t.fit.fit();}catch(e){} }); });
+  }
+
+  return entry;
+}
+
+function closeTerminal(id) {
+  const idx = _terminals.findIndex(t => t.id === id);
+  if(idx < 0) return;
+  const entry = _terminals[idx];
+  if(entry.ws) try { entry.ws.close(); } catch(e) {}
+  if(entry.term) try { entry.term.dispose(); } catch(e) {}
+  if(entry.pill) entry.pill.remove();
+  _terminals.splice(idx, 1);
+
+  // If no terminals left, restore music pill
+  if(_terminals.length === 0) {
+    _termsPanelOpen = false;
+    const musicPill = document.getElementById('tv-music-pill');
+    const btn = document.getElementById('tv-claude-toggle');
+    if(musicPill) { musicPill.style.maxWidth = '760px'; musicPill.style.overflow = ''; musicPill.style.opacity = '1'; }
+    if(btn) btn.style.display = 'flex';
+    if(window._previewPollInterval) { clearInterval(window._previewPollInterval); window._previewPollInterval = null; }
+    // Hide file preview
+    const fp = document.getElementById('tv-file-pill');
+    if(fp) fp.style.display = 'none';
+    _filePreviewOpen = false;
+  }
+}
+
+// Legacy toggle — spawns a claude terminal on first click
+function tvClaudeToggle() {
+  if(_terminals.length === 0) {
+    spawnTerminal('claude');
+  } else {
+    // Close all terminals
+    [..._terminals].forEach(t => closeTerminal(t.id));
+  }
+}
+
+function _claudeInitTerm() { /* legacy — replaced by spawnTerminal() */ }
+function _claudeInitTerm_UNUSED() {
+  if(_claudeTerm) {
+    // Already initialized — just refit
+    if(_claudeFit) _claudeFit.fit();
+    return;
+  }
+
+  const container = document.getElementById('tv-claude-term');
+  if(!container) return;
+
+  // Create xterm instance
+  _claudeTerm = new Terminal({
+    cursorBlink: true,
+    fontSize: 13,
+    fontFamily: "'SF Mono','Fira Code','Cascadia Code','Menlo',monospace",
+    theme: {
+      background: 'rgba(0,0,0,0)',
+      foreground: '#d4d4d8',
+      cursor: '#867AFE',
+      cursorAccent: '#05050a',
+      selectionBackground: 'rgba(134,122,254,0.25)',
+      black: '#09090b',
+      red: '#f87171',
+      green: '#4ade80',
+      yellow: '#fbbf24',
+      blue: '#60a5fa',
+      magenta: '#a78bfa',
+      cyan: '#22d3ee',
+      white: '#d4d4d8',
+      brightBlack: '#52525b',
+      brightRed: '#fca5a5',
+      brightGreen: '#86efac',
+      brightYellow: '#fde68a',
+      brightBlue: '#93c5fd',
+      brightMagenta: '#c4b5fd',
+      brightCyan: '#67e8f9',
+      brightWhite: '#f4f4f5',
+    },
+    allowTransparency: true,
+    scrollback: 5000,
+    convertEol: true,
+  });
+
+  // Addons
+  _claudeFit = new FitAddon.FitAddon();
+  _claudeTerm.loadAddon(_claudeFit);
+  const webLinks = new WebLinksAddon.WebLinksAddon();
+  _claudeTerm.loadAddon(webLinks);
+
+  _claudeTerm.open(container);
+  _claudeFit.fit();
+
+  // Connect WebSocket to PTY
+  _claudeWs = new WebSocket('ws://127.0.0.1:8201');
+  _claudeWs.binaryType = 'arraybuffer';
+
+  _claudeWs.onmessage = (e) => {
+    if(e.data instanceof ArrayBuffer) {
+      _claudeTerm.write(new Uint8Array(e.data));
+    } else {
+      _claudeTerm.write(e.data);
+    }
+  };
+
+  _claudeWs.onclose = () => {
+    _claudeTerm.write('\r\n\x1b[90m[disconnected — press Enter to reconnect]\x1b[0m\r\n');
+    _claudeWs = null;
+    // One-shot handler: press Enter to reconnect
+    const disposable = _claudeTerm.onData(data => {
+      if(data === '\r' || data === '\n') {
+        disposable.dispose();
+        _claudeTerm.write('\r\n\x1b[33mReconnecting...\x1b[0m\r\n');
+        // Destroy old terminal and reinitialize
+        _claudeTerm.dispose();
+        _claudeTerm = null;
+        _claudeFit = null;
+        document.getElementById('tv-claude-term').innerHTML = '';
+        _claudeInitTerm();
+      }
+    });
+  };
+
+  _claudeWs.onerror = () => {
+    _claudeTerm.write('\r\n\x1b[31m[connection failed]\x1b[0m\r\n');
+  };
+
+  // Poll the backend for file preview requests from Claude
+  if(window._previewPollInterval) clearInterval(window._previewPollInterval);
+  window._previewPollInterval = setInterval(async () => {
+    try {
+      const r = await api('GET', '/api/open-preview');
+      if(r.path && r.path !== window._lastPreviewPath) {
+        window._lastPreviewPath = r.path;
+        _fileContentHash = null;
+        // Apply size hint from Claude if provided
+        if(r.size && _previewSizes[r.size]) {
+          tvPreviewSize(r.size);
+          const picker = document.getElementById('tv-file-size-picker');
+          if(picker) picker.value = r.size;
+        }
+        tvFilePreview(r.path);
+      }
+    } catch(e) {}
+  }, 1000);
+
+  // Forward keystrokes to PTY
+  _claudeTerm.onData(data => {
+    if(_claudeWs && _claudeWs.readyState === 1) {
+      _claudeWs.send(data);
+    }
+  });
+
+  // Send resize events
+  _claudeTerm.onResize(({cols, rows}) => {
+    if(_claudeWs && _claudeWs.readyState === 1) {
+      _claudeWs.send(JSON.stringify({type:'resize', cols, rows}));
+    }
+  });
+
+  // Refit on window resize
+  window.addEventListener('resize', () => {
+    if(_claudeFit && _claudePanelOpen) _claudeFit.fit();
+  });
+
+  // Initial resize after WS connects
+  _claudeWs.onopen = () => {
+    _claudeFit.fit();
+    const dims = _claudeFit.proposeDimensions();
+    if(dims) {
+      _claudeWs.send(JSON.stringify({type:'resize', cols:dims.cols, rows:dims.rows}));
+    }
+  };
+}
+
+
+async function updateTVMusicPlayer(){
+  const el=document.getElementById('tv-music-player');
+  if(!el)return;
+  try{
+    const s=await api('GET','/api/spotify/status');
+    if(!s.connected){
+      _spotState={prog:0,dur:1,playing:false,fetchedAt:0,track:null};
+      if(s.auth_url){
+        el.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;gap:24px;padding:60px;background:rgba(24,24,27,0.4);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,0.06);border-radius:24px;box-shadow:0 16px 64px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.04)">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="#1DB954"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+          <a href="${s.auth_url}" style="padding:14px 32px;background:linear-gradient(135deg,#1DB954,#1ed760);border-radius:99px;color:#fff;font-weight:700;font-size:16px;text-decoration:none;box-shadow:0 0 32px rgba(29,185,84,0.3)">Connect Spotify</a>
+        </div>`;
+      } else {
+        el.innerHTML=`<div style="text-align:center;color:#3f3f46;font-size:14px">Set SPOTIFY_CLIENT_ID to enable</div>`;
+      }
+      return;
+    }
+    const p=s.player;
+    if(!p||p.error||!p.item){
+      if(p&&p.error && el.children.length>0) return;
+      if(!p||p.error||!p.item){
+        _spotState={prog:0,dur:1,playing:false,fetchedAt:0,track:null};
+        el.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;gap:16px;padding:60px;background:rgba(24,24,27,0.4);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,0.06);border-radius:24px;box-shadow:0 16px 64px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.04)">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="#1DB954" style="opacity:0.5"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+          <div style="font-size:18px;color:#52525b">${p&&p.error?'Loading...':'Nothing playing'}</div>
+        </div>`;
+      }
+      return;
+    }
+    const track=p.item;
+    const artist=track.artists?track.artists.map(a=>a.name).join(', '):'';
+    const album=track.album||{};
+    const art=album.images&&album.images.length?album.images[0].url:'';
+    const playing=p.is_playing;
+    const prog=p.progress_ms||0;
+    const dur=track.duration_ms||1;
+
+    // Update interpolation state
+    _spotState={prog,dur,playing,fetchedAt:Date.now(),track:track.id};
+
+    // Extract album art colors for aura background
+    if(art) _extractAuraColors(art);
+
+    const pct=dur>0?Math.round(prog/dur*100):0;
+
+    // Fetch queue (fire and forget on error)
+    let queueCards='';
+    try{
+      const q=await api('GET','/api/spotify/queue');
+      _spotQueue=(q.queue||[]).slice(0,3);
+      const upcoming=(q.queue||[]).slice(0,3);
+      for(let i=0;i<upcoming.length;i++){
+        const ut=upcoming[i];
+        const ua=ut.artists?ut.artists.map(a=>a.name).join(', '):'';
+        const ualb=ut.album||{};
+        const uart=ualb.images&&ualb.images.length?ualb.images[ualb.images.length>1?1:0].url:'';
+        const shrink=4*(i+1);
+        const opacity=0.7-0.15*i;
+        queueCards+=`
+          <div data-spot-queue onclick="spotSkipTo(${i+1})" style="
+            margin-top:-16px;position:relative;z-index:${-i-1};
+            margin-left:${shrink}px;margin-right:${shrink}px;
+            display:flex;gap:14px;align-items:center;padding:12px 20px 12px ${shrink+20}px;
+            background:rgba(24,24,27,0.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+            border:1px solid rgba(255,255,255,0.04);border-radius:0 0 20px 20px;
+            box-shadow:0 4px 12px rgba(0,0,0,0.2);
+            opacity:${opacity};cursor:pointer;transition:all 0.5s cubic-bezier(0.22,1,0.36,1)">
+            ${uart?`<img src="${uart}" style="width:36px;height:36px;border-radius:8px;flex-shrink:0;opacity:0.8"/>`
+                  :`<div style="width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,0.04);flex-shrink:0"></div>`}
+            <div style="min-width:0;flex:1">
+              <div style="font-size:13px;color:#a1a1aa;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ut.name||'Unknown'}</div>
+              <div style="font-size:11px;color:#52525b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ua}</div>
+            </div>
+            <div style="font-size:8px;color:#52525b;letter-spacing:1.5px;flex-shrink:0;text-transform:uppercase">${i===0?'Next':'#'+(i+1)}</div>
+          </div>`;
+      }
+    }catch(e){}
+
+    el.innerHTML=`
+      <div>
+        <div data-spot-main style="position:relative;z-index:1;display:flex;gap:36px;align-items:center;padding:40px 48px;background:rgba(24,24,27,0.35);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);border:1px solid rgba(255,255,255,0.06);border-radius:28px;box-shadow:0 24px 80px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05);overflow:hidden">
+          ${art?`<div data-spot-art-glow style="position:absolute;top:50%;left:120px;transform:translate(-50%,-50%);width:300px;height:300px;background:url('${art}') center/cover;filter:blur(80px);opacity:0.25;pointer-events:none;transition:background-image 0.5s"></div>`:''}
+
+          ${art?`<img data-spot-art src="${art}" style="width:200px;height:200px;border-radius:16px;flex-shrink:0;box-shadow:0 8px 40px rgba(0,0,0,0.5);position:relative;z-index:1;transition:opacity 0.3s"/>`
+              :`<div style="width:200px;height:200px;border-radius:16px;background:rgba(255,255,255,0.03);flex-shrink:0;display:flex;align-items:center;justify-content:center">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="#3f3f46"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55C7.79 13 6 14.79 6 17s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                </div>`}
+
+          <div style="flex:1;min-width:0;position:relative;z-index:1">
+            <div data-spot-status style="font-size:14px;color:#1DB954;font-weight:600;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px">${playing?'Now Playing':'Paused'}</div>
+            <div data-spot-name style="font-size:32px;color:#f4f4f5;font-weight:800;letter-spacing:-0.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2">${track.name||'Unknown'}</div>
+            <div data-spot-artist style="font-size:18px;color:#71717a;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${artist}</div>
+            <div data-spot-album style="font-size:13px;color:#3f3f46;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${album.name||''}</div>
+
+            <div style="margin-top:24px">
+              <div style="height:5px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden">
+                <div id="spot-prog-bar" style="height:100%;width:${pct}%;background:linear-gradient(90deg,#1DB954,#1ed760);border-radius:3px;transition:width 1s linear;box-shadow:0 0 12px rgba(29,185,84,0.4)"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:#3f3f46;font-variant-numeric:tabular-nums"><span id="spot-time-cur">${_spotFmtTime(prog)}</span><span data-spot-dur>${_spotFmtTime(dur)}</span></div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:16px;margin-top:20px">
+              <button onclick="spotCmd('/api/spotify/prev')" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);color:#a1a1aa;cursor:pointer;padding:12px;font-size:0;border-radius:50%;transition:all 0.2s;width:44px;height:44px;display:flex;align-items:center;justify-content:center">
+                <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+              </button>
+              <button onclick="spotCmd('${playing?'/api/spotify/pause':'/api/spotify/play'}')" style="background:linear-gradient(135deg,#1DB954,#1ed760);border:none;color:#fff;cursor:pointer;font-size:0;border-radius:50%;width:56px;height:56px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(29,185,84,0.4);transition:all 0.2s">
+                ${playing
+                  ?'<svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>'
+                  :'<svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'}
+              </button>
+              <button onclick="spotCmd('/api/spotify/next')" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);color:#a1a1aa;cursor:pointer;padding:12px;font-size:0;border-radius:50%;transition:all 0.2s;width:44px;height:44px;display:flex;align-items:center;justify-content:center">
+                <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        ${queueCards}
+      </div>
+    `;
+  }catch(e){
+    el.innerHTML=`<div style="text-align:center;padding:60px;background:rgba(24,24,27,0.4);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,0.06);border-radius:24px;color:#3f3f46;font-size:14px">Spotify error</div>`;
+  }
+}
+
+async function updateSpotifyWidget(){
+  const el=document.getElementById('tv-spotify');
+  if(!el)return;
+  try{
+    const s=await api('GET','/api/spotify/status');
+    if(!s.connected){
+      if(s.auth_url){
+        el.innerHTML=`<a href="${s.auth_url}" style="display:flex;align-items:center;gap:8px;padding:8px 16px;background:rgba(29,185,84,0.08);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(29,185,84,0.2);border-radius:12px;font-size:12px;color:#1DB954;text-decoration:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.2),inset 0 1px 0 rgba(255,255,255,0.05);transition:all 0.3s">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="#1DB954"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+          Connect Spotify
+        </a>`;
+      } else {
+        el.innerHTML=`<div style="font-size:10px;color:#3f3f46">Set SPOTIFY_CLIENT_ID to enable</div>`;
+      }
+      return;
+    }
+    const p=s.player;
+    if(!p||p.error||!p.item){
+      // On rate limit or error, keep current UI if we have content already
+      if(p&&p.error && el.children.length>0) return;
+      if(!p||p.error||!p.item){
+        el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;padding:8px 16px;background:rgba(24,24,27,0.4);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.06);border-radius:12px;font-size:11px;color:#52525b;box-shadow:0 4px 16px rgba(0,0,0,0.2),inset 0 1px 0 rgba(255,255,255,0.04)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="#1DB954"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+          ${p&&p.error?'Loading...':'Nothing playing'}
+        </div>`;
+      }
+      return;
+    }
+    const track=p.item;
+    const artist=track.artists?track.artists.map(a=>a.name).join(', '):'';
+    const album=track.album||{};
+    const art=album.images&&album.images.length?album.images[album.images.length>1?1:0].url:'';
+    const playing=p.is_playing;
+    const prog=p.progress_ms||0;
+    const dur=track.duration_ms||1;
+    _spotState={prog,dur,playing,fetchedAt:Date.now(),track:track.id};
+    const pct=dur>0?Math.round(prog/dur*100):0;
+
+    el.innerHTML=`
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 16px;background:rgba(24,24,27,0.4);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.06);border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,0.3),inset 0 1px 0 rgba(255,255,255,0.04);min-width:0;overflow:hidden">
+        ${art?`<img src="${art}" style="width:40px;height:40px;border-radius:8px;flex-shrink:0;box-shadow:0 0 16px rgba(29,185,84,0.25)"/>`:''}
+        <div style="min-width:0;flex:1">
+          <div style="font-size:12px;color:#f4f4f5;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${track.name||'Unknown'}</div>
+          <div style="font-size:10px;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${artist}</div>
+          <div style="margin-top:5px;height:3px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden">
+            <div id="spot-prog-bar" style="height:100%;width:${pct}%;background:linear-gradient(90deg,#1DB954,#1ed760);border-radius:2px;transition:width 1s linear;box-shadow:0 0 8px rgba(29,185,84,0.4)"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:2px;font-size:8px;color:#3f3f46;font-variant-numeric:tabular-nums"><span id="spot-time-cur">${_spotFmtTime(prog)}</span><span>${_spotFmtTime(dur)}</span></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+          <button onclick="spotCmd('/api/spotify/prev')" style="background:rgba(255,255,255,0.04);border:none;color:#a1a1aa;cursor:pointer;padding:6px;font-size:0;border-radius:8px;transition:all 0.2s">
+            <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+          <button onclick="spotCmd('${playing?'/api/spotify/pause':'/api/spotify/play'}')" style="background:linear-gradient(135deg,#1DB954,#1ed760);border:none;color:#fff;cursor:pointer;padding:5px;border-radius:50%;font-size:0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 12px rgba(29,185,84,0.35)">
+            ${playing
+              ?'<svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>'
+              :'<svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'}
+          </button>
+          <button onclick="spotCmd('/api/spotify/next')" style="background:rgba(255,255,255,0.04);border:none;color:#a1a1aa;cursor:pointer;padding:6px;font-size:0;border-radius:8px;transition:all 0.2s">
+            <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }catch(e){
+    el.innerHTML=`<div style="font-size:10px;color:#3f3f46">Spotify error</div>`;
+  }
+}
+
+
+// ── Boot ──
+async function boot() {
+  // Create the TV container
+  const root = document.createElement('div');
+  root.className = 'tv';
+  document.body.appendChild(root);
+
+  // Fetch data
+  tvData = await fetchTVData();
+  tvData.health = _tvEmpty.health;
+
+  // Render music mode directly
+  renderTVMusic();
+
+  // Refresh data every 60s
+  setInterval(async () => {
+    tvData = await fetchTVData();
+    tvData.health = _tvEmpty.health;
+    renderTVMusic();
+  }, 60000);
+}
+
+boot();
+</script>
+</body>
+</html>
